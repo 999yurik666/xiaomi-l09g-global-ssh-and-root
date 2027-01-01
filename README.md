@@ -26,6 +26,7 @@
 | [docs/05-takt-install.md](docs/05-takt-install.md) | takt-flasher v0.2.4, KWS, провайдер, автостарт |
 | [docs/06-maintenance.md](docs/06-maintenance.md) | Жизнь после: overlay-трюк, SSH, особенности системы |
 | [docs/07-audio-debug.md](docs/07-audio-debug.md) | «Колонка молчит»: разбор аудиотракта — семь слоёв от микрофона до PCM taktmix |
+| [docs/08-handoff-central-updater.md](docs/08-handoff-central-updater.md) | Хэндофф агенту централизованного обновления RU + Global: инварианты, грабли, что нельзя трогать |
 | [docs/lessons.md](docs/lessons.md) | Все грабли, на которые мы потратили десятки часов — читай ДО начала |
 
 ## Ключевые открытия (коротко)
