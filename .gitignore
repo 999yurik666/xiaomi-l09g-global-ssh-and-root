@@ -1,0 +1,4 @@
+*.squashfs
+*.bin
+backups/
+nohup.out
