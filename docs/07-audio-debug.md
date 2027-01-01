@@ -64,8 +64,10 @@ amixer sset "Master" 100%         # софтвол агента
 Стоковый aplay на Global **не знает флаг `--raw`** → мгновенный выход → у агента
 `voice write err: write |1: broken pipe` → тишина. (Рабочая форма: `-t raw`.)
 
-Фикс — шим `/bin/aplay` (настоящий бинарь уезжает в `/bin/aplay.real`; `/bin` — ramdisk,
-поэтому шим надо пересоздавать в бут-хуке):
+Фикс — шим `/bin/aplay` (настоящий бинарь уезжает в `/bin/aplay.real`; `/bin` —
+симлинк на `/system/bin`, т.е. overlay — правка переживает ребут, хук пересоздаёт
+шим только для самовосстановления на свежих прошивках). ⚠️ Побочный эффект шима —
+см. Слой 7: он ломает `/bin/arecord`:
 
 ```sh
 #!/bin/sh
@@ -110,11 +112,51 @@ pcm.taktmix {
 
 Цепочка выхода целиком: `default → master → spkr_raw → factory_volume → hw:AMLAUGESOUND,2`.
 
+## Слой 7. Сломанный arecord: агент не слышит («arecord started → read ended: EOF»)
+
+Зеркальная поломка playback-слоёв, со стороны ЗАХВАТА. Вендорский `/bin/arecord` —
+симлинк на `/bin/aplay`. Как только aplay заменён шимом (Слой 4), каждый запуск
+arecord выполняет aplay.real в **режиме проигрывания** → мгновенный выход → агент
+циклит раз в секунду:
+
+```
+[audio] arecord started (dev=hw:AMLAUGESOUND,5 S32_LE 8ch ...)
+[audio] arecord read ended: EOF
+```
+
+Самая коварная часть: **твои собственные тесты захвата идут через тот же сломанный
+шим** — `arecord -d 2` завершается за 0 секунд с пустым stderr, и кажется, что
+«SoC capture wedged, лечится только ребутом». Ребут не помогает (шим в overlay и
+переживает загрузку). Честный тест:
+
+```sh
+cp /bin/aplay.real /data/ai-speaker/arecord.real   # режим выбирается по argv[0]
+chmod 755 /data/ai-speaker/arecord.real
+LD_LIBRARY_PATH=/system/lib /data/ai-speaker/arecord.real \
+  -D hw:AMLAUGESOUND,5 -f S32_LE -r 16000 -c 8 -d 2 /data/cap.wav
+# took 2s + файл с данными = устройство ЗДОРОВО, сломан только arecord-путь
+```
+
+Нюансы: `/tmp` смонтирован **noexec** («permission denied» даже с +x — тестируй из
+/data); вендорский `ln` молча не срабатывает — используй `cp`.
+
+Фикс (переживает ребут, `/bin` → `/system/bin` overlay):
+
+```sh
+rm -f /bin/arecord && cp /bin/aplay.real /bin/arecord && chmod 755 /bin/arecord
+```
+
+aplay.real выбирает запись/проигрывание по подстроке «arecord» в argv[0], поэтому
+простая копия работает. В хуке v3.2 этот фикс самовосстанавливающийся (каждый бут).
+
 ## Как отлаживать (порядок)
 
 1. `/api/status` — mic_hw_muted, kws_ready, provider.
-2. Лог агента: `MATCH`, `live session started`, `cost=`, `voice write err`.
+2. Лог агента: `MATCH`, `live session started`, `cost=`, `voice write err`,
+   цикл `arecord started / read ended: EOF` (= Слой 7).
 3. **Тестируй звук из ФАЙЛОВ, не через пайп** (`head -c N /dev/urandom | aplay` рвётся
    на EOF и молчит — ложноотрицательный результат). Сгенерируй wav и `aplay -D <pcm> file`.
 4. Шимы с логом в `/tmp/shim.log` — увидишь точные аргументы и ошибку ALSA.
-5. Поднимайся по слоям: mic → wake → provider → cast → aplay → pacat → named PCM.
+   (Помни: сам arecord через шим не ходит — проверь Слой 7 отдельно.)
+5. Поднимайся по слоям: mic → wake → provider → cast → aplay → pacat → named PCM →
+   arecord/захват.

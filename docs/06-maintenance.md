@@ -40,6 +40,8 @@ ssh -p 2222 -i ~/.ssh/l09g_global_ecdsa root@192.168.x.x
 | Нет SSH, колонка на Wi-Fi | Проверить `/cache/takt-start.log`… не выйдет — нет SSH. Значит cold power-cycle и смотреть лог позже; хук перезапускает dropbear на каждом буте |
 | Нет Wi-Fi | Сток мог затереть? Проверить ARP. Если конфиг пропал — повторить 02-wifi.md |
 | Панель 404/нет агента | takt-flasher заново (по SSH, UART не нужен) |
+| Агент не слышит: в логе цикл `arecord started / read ended: EOF` | Сломан arecord (шим) — см. 07, Слой 7: `cp /bin/aplay.real /bin/arecord` (в хуке v3.2 самовосстанавливается) |
+| Колонка молчит после ребута | Усилитель замьючен (process_manager пережил cast-kill): `amixer sset "SPK unmute" unmute`; в хуке v3.2 это делается автоматически |
 | Колонка не грузится / мусор в mtd4 | Полный рефлеш через U-Boot (04) — вендорского образа из бэкапа или своего |
 | OTA скачала 68 МБ и забила /data | Блок в хуке; вручную: `rm -f /data/ota.zip /cache/ota.zip` |
 
